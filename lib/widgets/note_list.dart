@@ -13,62 +13,100 @@ class NoteList extends StatefulWidget {
 }
 
 class _NoteListState extends State<NoteList> {
+  String _searchQuery = "";
+
   @override
   void initState() {
-    getAllNotes();
     super.initState();
+    getAllNotes();
   }
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<List<Note>>(
-      valueListenable: Crud.instance.noteNotifier,
-      builder: (context, notes, child) => notes.isEmpty
-          ? Center(child: Text('No Data Found'))
-          : ListView.separated(
-        itemBuilder: (context, index) => ListTile(
-          leading: Icon(Icons.note_add),
-          title: Text(notes[index].title),
-          subtitle: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(notes[index].content),
-              if (notes[index].updatedAt == null)
-                Text(
-                  'Created at: ${DateTimeManager.formateDate(notes[index].createdAt!)}',
-                )
-              else
-                Text(
-                  'Updated at: ${DateTimeManager.formateDate(notes[index].updatedAt!)}',
-                ),
-            ],
-          ),
-          trailing: SizedBox(
-            width: 100,
-            child: Row(
-              children: [
-                IconButton(
-                  onPressed: () {
-                    deleteNote(notes[index].id!);
-                  },
-                  icon: Icon(Icons.delete, color: Colors.red),
-                ),
-                IconButton(
-                  onPressed: () {
-                    editNoteDialog(notes[index]);
-                  },
-                  icon: Icon(Icons.edit, color: Colors.green),
-                ),
-              ],
+    return Column(
+      children: [
+        //Search bar
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+          child: TextField(
+            decoration: InputDecoration(
+              hintText: "Search notes...",
+              prefixIcon: Icon(Icons.search),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
+            onChanged: (value) {
+              setState(() {
+                _searchQuery = value.toLowerCase();
+              });
+            },
           ),
         ),
-        separatorBuilder: (context, index) =>
-            Divider(color: Colors.white70, indent: 30, endIndent: 30),
-        itemCount: notes.length,
-        shrinkWrap: true,
-        physics: NeverScrollableScrollPhysics(),
-      ),
+
+        // Notes list
+        ValueListenableBuilder<List<Note>>(
+          valueListenable: Crud.instance.noteNotifier,
+          builder: (context, notes, child) {
+            // filter notes
+            final filteredNotes = notes.where((note) {
+              final titleMatch = note.title.toLowerCase().contains(_searchQuery);
+              final contentMatch = note.content.toLowerCase().contains(_searchQuery);
+              return titleMatch || contentMatch;
+            }).toList();
+
+            return filteredNotes.isEmpty
+                ? Center(child: Text('No matching notes found'))
+                : ListView.separated(
+              itemBuilder: (context, index) {
+                final note = filteredNotes[index];
+                return ListTile(
+                  leading: Icon(Icons.note_add),
+                  title: Text(note.title),
+                  subtitle: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(note.content),
+                      if (note.updatedAt == null)
+                        Text(
+                          'Created at: ${DateTimeManager.formateDate(note.createdAt)}',
+                        )
+                      else
+                        Text(
+                          'Updated at: ${DateTimeManager.formateDate(note.updatedAt!)}',
+                        ),
+                    ],
+                  ),
+                  trailing: SizedBox(
+                    width: 100,
+                    child: Row(
+                      children: [
+                        IconButton(
+                          onPressed: () {
+                            deleteNote(note.id!);
+                          },
+                          icon: Icon(Icons.delete, color: Colors.red),
+                        ),
+                        IconButton(
+                          onPressed: () {
+                            editNoteDialog(note);
+                          },
+                          icon: Icon(Icons.edit, color: Colors.green),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+              separatorBuilder: (context, index) =>
+                  Divider(color: Colors.white70, indent: 30, endIndent: 30),
+              itemCount: filteredNotes.length,
+              shrinkWrap: true,
+              physics: NeverScrollableScrollPhysics(),
+            );
+          },
+        ),
+      ],
     );
   }
 
